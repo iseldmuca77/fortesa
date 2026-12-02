@@ -2,8 +2,12 @@ import { SERVICES } from "./site.js";
 
 export const PROJECT_LIMITS = Object.freeze({
   maxFiles: 5, maxFileBytes: 20 * 1024 * 1024, maxTotalBytes: 20 * 1024 * 1024,
-  name: 100, company: 120, area: 120, phone: 30, notes: 3000,
+  name: 100, surname: 100, company: 120, area: 120, phone: 30, notes: 3000,
 });
+
+// Sent by the submit action after the matching notice is displayed. This records
+// the notice version, not a checkbox that the visitor never selected.
+export const PROJECT_SUBMISSION_DECLARATION = "project-request-v1";
 
 export const PROJECT_SERVICES = [
   ...SERVICES.map(({ slug, title }) => ({ value: slug, label: title })),
@@ -21,7 +25,29 @@ export function normalizeProjectPhone(value) {
 }
 
 export function validateProjectDetails(form) {
-  if (!form || typeof form !== "object") return { name: "Plotësoni të dhënat e kërkesës." };
+  if (!form || Array.isArray(form) || typeof form !== "object") return { name: "Plotësoni të dhënat e kërkesës." };
+  if (isLegacyProjectDetails(form)) return validateLegacyProjectDetails(form);
+  const errors = {};
+  for (const key of ["name", "surname", "phone"]) {
+    const value = form[key];
+    if (value !== undefined && (typeof value !== "string" || value.length > PROJECT_LIMITS[key] || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value))) {
+      errors[key] = `Përdorni tekst deri në ${PROJECT_LIMITS[key]} karaktere.`;
+    }
+  }
+  if (typeof form.name !== "string" || !form.name.trim()) errors.name = "Shkruani emrin.";
+  if (typeof form.surname !== "string" || !form.surname.trim()) errors.surname = "Shkruani mbiemrin.";
+  if (!normalizeProjectPhone(form.phone)) errors.phone = "Shkruani numrin me prefiksin e shtetit, p.sh. +355 68 123 4567.";
+  if (form.declaration !== PROJECT_SUBMISSION_DECLARATION) errors.declaration = "Lexoni njoftimin pranë butonit dhe dërgoni projektin nga formulari.";
+  return errors;
+}
+
+// Existing browser tabs may retry reservations created by the previous form.
+// Preserve their validation and cleaned payload so the reservation stays equal.
+function isLegacyProjectDetails(form) {
+  return Object.hasOwn(form, "consent") && !Object.hasOwn(form, "surname") && !Object.hasOwn(form, "declaration");
+}
+
+function validateLegacyProjectDetails(form) {
   const errors = {};
   for (const key of ["name", "company", "area", "phone", "notes"]) {
     const value = form[key];
@@ -61,8 +87,12 @@ export function hasProjectFileSignature(name, bytes) {
 }
 
 export function cleanProjectDetails(form) {
+  if (!isLegacyProjectDetails(form)) return {
+    name: form.name.trim(), surname: form.surname.trim(),
+    phone: normalizeProjectPhone(form.phone), declaration: form.declaration,
+  };
   return {
     name: form.name.trim(), company: (form.company || "").trim(), phone: normalizeProjectPhone(form.phone),
-    area: form.area.trim(), services: form.services, notes: (form.notes || "").trim(), consent: true,
+    area: form.area.trim(), services: form.services, notes: (form.notes || "").trim(), consent: form.consent,
   };
 }

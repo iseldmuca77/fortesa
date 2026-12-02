@@ -12,7 +12,7 @@ export const metadata = { ...pageMetadata({
 }), ...(!getProjectUploadAvailability() ? { robots: { index: false, follow: true } } : {}) };
 
 const STEPS = [
-  { title: "Dërgoni planet", text: "Ngarkoni skedarët e projektit dhe shënoni shërbimet për të cilat kërkoni ofertë." },
+  { title: "Dërgoni planet", text: "Ngarkoni skedarët e projektit dhe plotësoni emrin, mbiemrin dhe numrin e telefonit." },
   { title: "Sqarojmë projektin", text: "Shqyrtojmë planet dhe ju kontaktojmë për detajet që duhen sqaruar." },
   { title: "Merrni ofertën në WhatsApp", text: "Përgatisim ofertën me zërat dhe kostot përkatëse për shërbimet e kërkuara." },
 ];
@@ -38,7 +38,7 @@ export default async function ProjectUploadPage() {
         <div className="grid items-start gap-8 lg:grid-cols-12 lg:gap-12">
           <div className="min-w-0 rounded-2xl border border-cream-3 bg-white p-5 shadow-sm sm:p-8 lg:col-span-7 lg:p-10">
             <h2 className="font-display text-2xl font-extrabold">Dërgoni projektin për ofertë</h2>
-            <p className="mb-8 mt-3 text-sm leading-relaxed text-muted">Përfshini planet dhe informacionin që na ndihmon të kuptojmë punën. Ju kontaktojmë në WhatsApp për sqarimet dhe ofertën.</p>
+            <p className="mb-8 mt-3 text-sm leading-relaxed text-muted">Ngarkoni projektin dhe lini emrin, mbiemrin dhe numrin e telefonit. Ju kontaktojmë për sqarimet dhe ofertën.</p>
             <ProjectUploadForm enabled={enabled} />
           </div>
 
