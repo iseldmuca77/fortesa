@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { test } from "node:test";
 import {
   PROJECT_LIMITS,
   PROJECT_SERVICES,
+  PROJECT_SUBMISSION_DECLARATION,
   cleanProjectDetails,
   hasProjectFileSignature,
   normalizeProjectPhone,
@@ -25,7 +27,7 @@ const CONFIG = {
 };
 const PDF = new TextEncoder().encode("%PDF-1.7\nsynthetic test plan");
 const DWG = new TextEncoder().encode("AC1032\0\0synthetic test header");
-const DETAILS = {
+const LEGACY_DETAILS = {
   name: "Arkitekt Test",
   company: "Studio Test",
   phone: "+355 68 123 4567",
@@ -33,6 +35,10 @@ const DETAILS = {
   services: ["instalime-elektrike", "kamera-sigurie"],
   notes: "Plan provë. Pa klientë ose të dhëna reale.",
   consent: true,
+};
+const DETAILS = {
+  name: "Arkitekt", surname: "Test", phone: "+355 68 123 4567",
+  declaration: PROJECT_SUBMISSION_DECLARATION,
 };
 const FILES = [{ name: "plani.pdf", size: PDF.length }, { name: "projekti.DWG", size: DWG.length }];
 const SUBMISSION = { ...DETAILS, requestId: ID, files: FILES };
@@ -118,13 +124,34 @@ async function expectError(response, status, code) {
   return body;
 }
 
-test("architect details accept explicit international WhatsApp numbers and all known services", () => {
+test("simplified requests need only first name, surname, phone and the submit notice version", () => {
   for (const phone of ["+355 68 123 4567", "00355 (68) 123-4567", "+44 7700 900123"]) {
-    assert.equal(Object.keys(validateProjectDetails({ ...DETAILS, phone })).length, 0);
+    assert.deepEqual(validateProjectDetails({ ...DETAILS, phone }), {});
   }
   assert.equal(normalizeProjectPhone(DETAILS.phone), "+355681234567");
-  for (const service of PROJECT_SERVICES) assert.deepEqual(validateProjectDetails({ ...DETAILS, services: [service.value] }), {});
-  const cleaned = cleanProjectDetails({ ...DETAILS, name: " Arkitekt Test ", company: undefined, notes: undefined, extra: "not stored" });
+  assert.deepEqual(cleanProjectDetails({ ...DETAILS, name: " Arkitekt ", surname: " Test ", area: "not requested", company: "not requested", notes: "not requested", services: ["other"], consent: true, extra: "not stored" }), {
+    name: "Arkitekt", surname: "Test", phone: "+355681234567", declaration: PROJECT_SUBMISSION_DECLARATION,
+  });
+});
+
+test("simplified validation rejects missing names, invalid phone and a missing or unknown submit notice", () => {
+  for (const key of ["name", "surname", "phone"]) {
+    for (const value of [undefined, null, 1, [], "  ", "x".repeat(PROJECT_LIMITS[key] + 1), "hidden\u0000control"]) {
+      assert.ok(validateProjectDetails({ ...DETAILS, [key]: value })[key]);
+    }
+  }
+  for (const phone of ["0681234567", "call me", "+000000000", "+355123", "+355681234567x99"]) {
+    assert.ok(validateProjectDetails({ ...DETAILS, phone }).phone);
+  }
+  for (const declaration of [undefined, null, true, "true", "project-request-v0"]) {
+    assert.ok(validateProjectDetails({ ...DETAILS, declaration }).declaration);
+  }
+  assert.ok(validateProjectDetails({ name: "Arkitekt", phone: DETAILS.phone }).surname);
+});
+
+test("already-open legacy forms keep compatible validation and reservation payloads", () => {
+  for (const service of PROJECT_SERVICES) assert.deepEqual(validateProjectDetails({ ...LEGACY_DETAILS, services: [service.value] }), {});
+  const cleaned = cleanProjectDetails({ ...LEGACY_DETAILS, name: " Arkitekt Test ", company: undefined, notes: undefined, extra: "not stored" });
   assert.equal(cleaned.name, "Arkitekt Test");
   assert.equal(cleaned.phone, "+355681234567");
   assert.equal(cleaned.company, "");
@@ -132,20 +159,20 @@ test("architect details accept explicit international WhatsApp numbers and all k
   assert.ok(!("extra" in cleaned));
 });
 
-test("validation rejects missing consent, uncontrolled strings and unsupported contact data", () => {
+test("legacy validation still rejects missing consent, uncontrolled strings and unsupported contact data", () => {
   for (const phone of ["0681234567", "call me", "+000000000", "+355123", "+355681234567x99", "+35568\u00001234567", null, 355681234567]) {
-    assert.ok(validateProjectDetails({ ...DETAILS, phone }).phone, `rejected phone ${JSON.stringify(phone)}`);
+    assert.ok(validateProjectDetails({ ...LEGACY_DETAILS, phone }).phone, `rejected phone ${JSON.stringify(phone)}`);
   }
   for (const key of ["name", "company", "area", "notes", "phone"]) {
-    assert.ok(validateProjectDetails({ ...DETAILS, [key]: "x".repeat(PROJECT_LIMITS[key] + 1) })[key]);
-    assert.ok(validateProjectDetails({ ...DETAILS, [key]: "hidden\u0000control" })[key]);
+    assert.ok(validateProjectDetails({ ...LEGACY_DETAILS, [key]: "x".repeat(PROJECT_LIMITS[key] + 1) })[key]);
+    assert.ok(validateProjectDetails({ ...LEGACY_DETAILS, [key]: "hidden\u0000control" })[key]);
   }
-  assert.ok(validateProjectDetails({ ...DETAILS, name: "  " }).name);
-  assert.ok(validateProjectDetails({ ...DETAILS, area: "  " }).area);
+  assert.ok(validateProjectDetails({ ...LEGACY_DETAILS, name: "  " }).name);
+  assert.ok(validateProjectDetails({ ...LEGACY_DETAILS, area: "  " }).area);
   for (const services of [[], ["invented"], ["kamera-sigurie", "kamera-sigurie"], "kamera-sigurie", null]) {
-    assert.ok(validateProjectDetails({ ...DETAILS, services }).services);
+    assert.ok(validateProjectDetails({ ...LEGACY_DETAILS, services }).services);
   }
-  for (const consent of [false, "true", 1, undefined]) assert.ok(validateProjectDetails({ ...DETAILS, consent }).consent);
+  for (const consent of [false, "true", 1, undefined]) assert.ok(validateProjectDetails({ ...LEGACY_DETAILS, consent }).consent);
 });
 
 test("file validation enforces PDF/DWG, actual count and aggregate upload budget", () => {
@@ -194,9 +221,9 @@ test("body parsing rejects non-JSON, malformed JSON and large streamed requests 
 
 test("invalid metadata and structured request IDs are rejected before provider work", async () => {
   const h = harness();
-  const invalid = await expectError(await h.service.start(request({ ...SUBMISSION, phone: "local phone", consent: false })), 400, "invalid");
+  const invalid = await expectError(await h.service.start(request({ ...SUBMISSION, phone: "local phone", declaration: undefined })), 400, "invalid");
   assert.ok(invalid.errors.phone);
-  assert.ok(invalid.errors.consent);
+  assert.ok(invalid.errors.declaration);
   for (const requestId of ["not-a-uuid", [ID], {}, null]) {
     await expectError(await h.service.start(request({ ...SUBMISSION, requestId })), 400, "invalid");
   }
@@ -216,6 +243,7 @@ test("a completed project is recorded before one fixed-recipient notification is
   assert.match(h.calls.reserve[0].ipHash, /^[a-f0-9]{64}$/);
   assert.ok(!h.calls.reserve[0].ipHash.includes("192.0.2.8"));
   assert.equal(h.calls.reserve[0].payload.phone, "+355681234567");
+  assert.deepEqual(h.calls.reserve[0].payload, { name: "Arkitekt", surname: "Test", phone: "+355681234567", declaration: PROJECT_SUBMISSION_DECLARATION });
   h.upload();
   const response = await h.complete();
   assert.equal(response.status, 200);
@@ -386,7 +414,7 @@ test("a pending notification is not resent once its 24-hour idempotency window h
 });
 
 test("notification escapes visitor text, never changes recipient, and opens only the declared WhatsApp number", () => {
-  const payload = cleanProjectDetails({ ...DETAILS, name: '<img src=x onerror="alert(1)">', company: "A&B", notes: "<script>bad()</script>\nDetajet", area: 'Qytet <test> "quoted"' });
+  const payload = cleanProjectDetails({ ...LEGACY_DETAILS, name: '<img src=x onerror="alert(1)">', company: "A&B", notes: "<script>bad()</script>\nDetajet", area: 'Qytet <test> "quoted"' });
   const row = { id: ID, payload, files: [{ name: '<img src=x>.pdf', size: PDF.length, path: `${ID}/0.pdf` }] };
   const message = projectNotification(row, CONFIG);
   assert.deepEqual(message.to, ["fortesaalbania@gmail.com"]);
@@ -403,6 +431,43 @@ test("notification escapes visitor text, never changes recipient, and opens only
   assert.ok(replyUrl.searchParams.get("text").includes(payload.name));
   assert.ok(message.text.includes("https://supabase.com/dashboard/project/test-only-project/storage/files/buckets/architect-projects"));
   assert.ok(!message.html.includes("token="), "notification uses an authenticated owner view, not a bearer file link");
+});
+
+test("simplified notification includes both names and phone, escapes names and omits removed fields", () => {
+  const payload = cleanProjectDetails({ ...DETAILS, name: '<img src=x onerror="alert(1)">', surname: "A&B <script>" });
+  const row = { id: ID, payload, files: [{ name: '<img src=x>.pdf', size: PDF.length, path: `${ID}/0.pdf` }] };
+  const message = projectNotification(row, CONFIG);
+  assert.deepEqual(message.to, ["fortesaalbania@gmail.com"]);
+  assert.ok(message.text.includes(`Emri: ${payload.name}`));
+  assert.ok(message.text.includes(`Mbiemri: ${payload.surname}`));
+  assert.ok(message.text.includes("Telefoni: +355681234567"));
+  assert.ok(!message.html.includes("<script>"));
+  assert.ok(!message.html.includes("<img"));
+  assert.ok(message.html.includes("A&amp;B &lt;script&gt;"));
+  assert.ok(!/undefined|Studioja:|Zona:|Shërbimet:|Detaje:/.test(message.text + message.html));
+  const replyLine = message.text.split("\n").find((line) => line.startsWith("Hapni bisedën në WhatsApp: "));
+  const reply = new URL(replyLine.replace("Hapni bisedën në WhatsApp: ", ""));
+  assert.equal(reply.origin, "https://wa.me");
+  assert.equal(reply.pathname, "/355681234567");
+  assert.equal(reply.searchParams.get("text"), `Përshëndetje ${payload.name} ${payload.surname}, ju shkruajmë nga Fortesa për projektin që na dërguat.`);
+  assert.ok(!message.html.includes("token="));
+});
+
+test("legacy stored requests complete and retry with the exact pre-release notification bytes", async () => {
+  const h = harness({ emailFailure: true });
+  const legacySubmission = { ...LEGACY_DETAILS, requestId: ID, files: FILES };
+  assert.equal((await h.service.start(request(legacySubmission))).status, 200);
+  const originalPayload = { ...LEGACY_DETAILS, phone: "+355681234567" };
+  assert.deepEqual(h.calls.reserve[0].payload, originalPayload);
+  h.upload();
+  await expectError(await h.complete(), 503, "email_pending");
+  // Captured from the notification implementation at release e4c2294. Resend
+  // requires the original message body when the same idempotency key is reused.
+  assert.equal(createHash("sha256").update(JSON.stringify(h.calls.mail[0].message)).digest("hex"), "3765694c161b15273cffd5c37a65ccdde9008090cc0e0822f62000039eee6e93");
+  h.state.emailFailure = false;
+  assert.equal((await h.complete()).status, 200);
+  assert.deepEqual(h.calls.mail[0], h.calls.mail[1]);
+  assert.equal(h.calls.read.length, 2);
 });
 
 test("Supabase transport uses opaque secret keys as apikey and retains legacy JWT authorization", async (t) => {

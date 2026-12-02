@@ -91,6 +91,31 @@ function escapeHtml(value) {
 }
 
 export function projectNotification(row, config) {
+  // Keep previously stored requests byte-for-byte stable for pending Resend
+  // idempotency retries, including requests submitted from an already-open tab.
+  if (!Object.hasOwn(row.payload, "surname")) return legacyProjectNotification(row, config);
+  const projectRef = new URL(config.url).hostname.split(".")[0];
+  const storageUrl = `https://supabase.com/dashboard/project/${projectRef}/storage/files/buckets/${BUCKET}`;
+  const fullName = `${row.payload.name} ${row.payload.surname}`;
+  const reply = `https://wa.me/${row.payload.phone.slice(1)}?text=${encodeURIComponent(`Përshëndetje ${fullName}, ju shkruajmë nga Fortesa për projektin që na dërguat.`)}`;
+  const lines = [
+    "Projekt i ri për ofertë — Fortesa", `Referenca / dosja: ${row.id}`,
+    `Emri: ${row.payload.name}`, `Mbiemri: ${row.payload.surname}`, `Telefoni: ${row.payload.phone}`, "",
+    "Skedarët (dosja private, hyrja me llogarinë Supabase kërkohet):", storageUrl,
+    ...row.files.map((file) => `${file.name} — ${file.path}`), "",
+    `Hapni bisedën në WhatsApp: ${reply}`, "",
+    "Shqyrtoni skedarët, sqaroni detajet e nevojshme me kontaktin dhe përgatitni ofertën me zërat dhe kostot. Lidhja WhatsApp hap vetëm një mesazh paraprak; ofertën e dërgoni vetë.",
+    "Skedarët janë ngarkuar nga një vizitor; kontrolli i formatit nuk është skanim antivirus. Hapini me programe të përditësuara dhe pa aktivizuar skripte apo makro.",
+  ];
+  return {
+    from: `Fortesa Projekte <${config.from}>`, to: [SITE.email],
+    subject: `Projekt i ri për ofertë · ${row.id.slice(0, 8)}`,
+    text: lines.join("\n"),
+    html: `<h1>Projekt i ri për ofertë</h1><p><strong>${escapeHtml(fullName)}</strong></p><p>Telefoni: ${escapeHtml(row.payload.phone)}</p><p><a href="${escapeHtml(storageUrl)}">Hapni skedarët privatë në Supabase</a> (kërkohet hyrja me llogarinë tuaj).</p><p>Dosja: <code>${row.id}</code></p><ul>${row.files.map((file) => `<li>${escapeHtml(file.name)} — <code>${escapeHtml(file.path)}</code></li>`).join("")}</ul><p><a href="${escapeHtml(reply)}">Hapni bisedën në WhatsApp</a></p><p>Shqyrtoni projektin, sqaroni detajet e nevojshme me kontaktin dhe përgatitni ofertën me zërat dhe kostot. Mesazhin dhe ofertën i dërgoni vetë.</p><p>Kontrolli i formatit nuk është skanim antivirus. Hapini skedarët me programe të përditësuara dhe pa aktivizuar skripte apo makro.</p>`,
+  };
+}
+
+function legacyProjectNotification(row, config) {
   const projectRef = new URL(config.url).hostname.split(".")[0];
   const storageUrl = `https://supabase.com/dashboard/project/${projectRef}/storage/files/buckets/${BUCKET}`;
   const reply = `https://wa.me/${row.payload.phone.slice(1)}?text=${encodeURIComponent(`Përshëndetje ${row.payload.name}, ju shkruajmë nga Fortesa për projektin në ${row.payload.area}.`)}`;
