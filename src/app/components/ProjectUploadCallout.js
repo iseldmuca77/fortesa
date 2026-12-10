@@ -8,10 +8,11 @@ export default function ProjectUploadCallout({ compact = false }) {
         <div className={`flex gap-6 ${compact ? "flex-col" : "flex-col lg:flex-row lg:items-center lg:justify-between"}`}>
           <div className="max-w-2xl">
             <p className="eyebrow">Për arkitektë dhe studio</p>
-            <h2 id={compact ? "project-callout-contact" : "project-callout-home"} className={`mt-4 font-display font-extrabold ${compact ? "text-xl" : "text-2xl sm:text-3xl"}`}>Keni plane për projektin?</h2>
+            <h2 id={compact ? "project-callout-contact" : "project-callout-home"} className={`mt-4 font-display font-extrabold ${compact ? "text-xl" : "text-2xl sm:text-3xl"}`}>Nga plani te oferta e detajuar</h2>
             <p className="mt-3 text-sm leading-relaxed text-muted-dark">Dërgoni skedarët PDF ose DWG. Shqyrtojmë projektin dhe ju kontaktojmë në WhatsApp për një ofertë të detajuar për shërbimet e kërkuara.</p>
+            <p className="mt-3 text-sm leading-relaxed text-muted-dark">Ngarkoni projektin dhe lini emrin, mbiemrin dhe numrin e telefonit. Ju kontaktojmë për sqarimet dhe ofertën.</p>
           </div>
-          <Link href="/dergo-projektin" className="btn btn-gold shrink-0 self-start">Dërgo projektin <ArrowRightIcon className="h-4 w-4" /></Link>
+          <Link href="/dergo-projektin" className="btn btn-gold shrink-0 self-start">Dërgoni projektin për ofertë <ArrowRightIcon className="h-4 w-4 shrink-0" /></Link>
         </div>
       </div>
     </section>

@@ -13,9 +13,9 @@ import BlogSection from "./components/BlogSection";
 import { ArrowRightIcon, GlobeIcon, PhoneIcon, SERVICE_ICONS } from "./components/Icons";
 import { FEATURED_SERVICES, ROUTES, SERVICES, SITE, serviceHref } from "./lib/site";
 import { HOME_FAQS } from "./lib/faqs";
-import { pageMetadata } from "./lib/seo";
+import { pageMetadata, PROJECT_IMAGE } from "./lib/seo";
 
-export const metadata = pageMetadata({ path: ROUTES.home });
+export const metadata = pageMetadata({ path: ROUTES.home, image: PROJECT_IMAGE });
 
 export default function Home() {
   const moreServices = SERVICES.length - FEATURED_SERVICES.length;
@@ -25,7 +25,7 @@ export default function Home() {
       {/* Hero */}
       <section className="relative overflow-hidden bg-ink text-cream">
         <Image
-          src="/images/home-wallpaper-3.jpg"
+          src={PROJECT_IMAGE.url}
           alt=""
           fill
           priority
@@ -54,6 +54,9 @@ export default function Home() {
                 Kërkoni një ofertë
               </Link>
             </div>
+            <Link href={ROUTES.projectUpload} className="mt-6 inline-flex min-h-11 items-center gap-2 rounded text-sm font-semibold text-gold underline decoration-gold/40 underline-offset-4 hover:text-gold-light focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold">
+              Për arkitektë dhe studio: dërgoni projektin për ofertë <ArrowRightIcon className="h-4 w-4 shrink-0" />
+            </Link>
             <div className="animate-fade-up fade-delay-4 mt-10 flex flex-wrap items-center gap-x-8 gap-y-4 text-sm">
               <span className="font-semibold text-cream/80">Për shtëpi, dyqane dhe biznese</span>
               <a
@@ -119,12 +122,12 @@ export default function Home() {
         </div>
       </section>
 
+      <ProjectUploadCallout />
       <Partners />
       <Services compact />
       <ClientProjects />
       <WhyFortesa />
       <RequestSteps />
-      <ProjectUploadCallout />
       <BlogSection />
       <FaqSection
         title="Pyetje të shpeshta për Fortesa"

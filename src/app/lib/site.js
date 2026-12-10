@@ -54,7 +54,7 @@ export const serviceHref = (slug) => `${ROUTES.services}/${slug}`;
 export const NAV_LINKS = [
   { href: ROUTES.home, label: "Kreu" },
   { href: ROUTES.services, label: "Shërbimet" },
-  { href: ROUTES.projectUpload, label: "Dërgo projektin" },
+  { href: ROUTES.projectUpload, label: "Për arkitektë" },
   { href: ROUTES.blog, label: "Blog" },
   { href: ROUTES.about, label: "Rreth Nesh" },
   { href: ROUTES.contact, label: "Kontakt" },
