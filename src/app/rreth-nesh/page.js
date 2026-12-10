@@ -6,7 +6,7 @@ import CtaBand from "../components/CtaBand";
 import JsonLd from "../components/JsonLd";
 import { BadgeCheckIcon, HandshakeIcon, HeartIcon, LightbulbIcon } from "../components/Icons";
 import { FEATURED_SERVICES, ROUTES, SITE, serviceHref } from "../lib/site";
-import { pageMetadata } from "../lib/seo";
+import { pageMetadata, PROJECT_IMAGE } from "../lib/seo";
 import { breadcrumbSchema, graph } from "../lib/schema";
 
 const CRUMBS = [
@@ -19,6 +19,7 @@ export const metadata = pageMetadata({
   description:
     "Fortesa nisi aktivitetin në 2023. Pronari Igli Muca ka 9 vite përvojë profesionale. Njihuni me kompaninë dhe shërbimet e saj në Shqipëri.",
   path: ROUTES.about,
+  image: PROJECT_IMAGE,
 });
 
 const VALUES = [
@@ -113,8 +114,8 @@ export default function AboutPage() {
           <div className="relative">
             <div className="relative aspect-[4/5] overflow-hidden rounded-2xl border border-cream-3 shadow-xl">
               <Image
-                src="/images/home-wallpaper-3.jpg"
-                alt="Pamje ilustruese e kamerave të sigurisë"
+                src={PROJECT_IMAGE.url}
+                alt={PROJECT_IMAGE.alt}
                 fill
                 sizes="(min-width: 1024px) 50vw, 100vw"
                 quality={60}
@@ -122,7 +123,7 @@ export default function AboutPage() {
               />
               <div className="absolute inset-0 bg-linear-to-t from-ink/70 via-transparent to-transparent" aria-hidden="true" />
             </div>
-            <p className="mt-3 text-xs leading-relaxed text-muted">Pamje ilustruese, jo dokumentim i një projekti të përfunduar.</p>
+            <p className="mt-3 text-sm leading-relaxed text-muted">Kamera sigurie të montuara në ambientet e Supermarket Family. <Link href="/#klientet" className="font-semibold text-gold-deep underline underline-offset-4">Shihni projektet tona.</Link></p>
             <div className="mt-6 rounded-2xl border border-cream-3 bg-cream-2/60 p-6">
               <p className="eyebrow eyebrow-deep">Kontakt i drejtpërdrejtë</p>
               <p className="mt-4 font-semibold">Fortesa Security.al SHPK</p>

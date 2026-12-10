@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import JsonLd from "./JsonLd";
 import { abs, BUSINESS_ID, graph, WEBSITE_ID } from "../lib/schema";
-import { DEFAULT_TITLE } from "../lib/seo";
+import { DEFAULT_TITLE, PROJECT_IMAGE } from "../lib/seo";
 import { serviceHref } from "../lib/site";
 
 const SECURITY_BRANDS = [
@@ -56,6 +56,7 @@ export default function Partners() {
         inLanguage: "sq",
         isPartOf: { "@id": WEBSITE_ID },
         about: { "@id": BUSINESS_ID },
+        primaryImageOfPage: { "@type": "ImageObject", url: abs(PROJECT_IMAGE.url), width: PROJECT_IMAGE.width, height: PROJECT_IMAGE.height, caption: PROJECT_IMAGE.alt },
         mentions: [...SECURITY_BRANDS, ...AUDIO_BRANDS, ...ELECTRICAL_BRANDS].map(({ name, url }) => ({
           "@type": "Brand",
           name,
